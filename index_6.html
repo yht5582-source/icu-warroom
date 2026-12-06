@@ -1,0 +1,1427 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>加護病房戰情室</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f5f5f3; --panel: #ffffff; --fg: #1d1d1f; --muted: #686866; --line: #e0e0dc; --grid: #ececea; --axis: #b5b5b0; --ref: #8f8f8a;
+  --ok: #2f9e5a; --hi: #d92d20; --mid: #f5b800; --lo: #2f9e5a;
+  --c0: #2563eb; --c1: #0d9488; --c2: #4b5563;
+  --radius: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #141414; --panel: #1e1e1e; --fg: #ececec; --muted: #a3a3a3; --line: #353535; --grid: #2b2b2b; --axis: #5a5a5a; --ref: #7c7c7c; --c0: #60a5fa; --c1: #2dd4bf; --c2: #a1a1aa; }
+}
+* { box-sizing: border-box; }
+html { font-size: 15px; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: system-ui, -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; line-height: 1.5; }
+[hidden] { display: none !important; }
+.app { max-width: 1320px; margin: 0 auto; padding: 20px 16px 56px; display: flex; flex-direction: column; gap: 28px; }
+h1 { margin: 0; font-size: 1.7rem; font-weight: 600; line-height: 1.25; }
+h2 { margin: 0; font-size: 1.2rem; font-weight: 600; }
+h3 { margin: 0 0 8px; font-size: 1rem; font-weight: 600; }
+.top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.sub { margin: 4px 0 0; color: var(--muted); font-size: .85rem; }
+.lock { display: inline-block; border: 1px solid var(--ok); color: var(--ok); border-radius: 999px; padding: 0 8px; font-weight: 600; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
+.lede { margin: -12px 0 0; font-size: 1.15rem; }
+.lede b { font-variant-numeric: tabular-nums; }
+.banner { border-radius: var(--radius); padding: 10px 14px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-size: .95rem; }
+.banner.demo { background: color-mix(in srgb, var(--c0) 12%, var(--panel)); border: 1px solid var(--c0); }
+.banner.warn { background: color-mix(in srgb, var(--mid) 20%, var(--panel)); border: 1px solid var(--mid); }
+.banner.err { background: color-mix(in srgb, var(--hi) 14%, var(--panel)); border: 1px solid var(--hi); }
+.sec { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.note { margin: 0; color: var(--muted); font-size: .85rem; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; min-width: 0; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(150px, calc((100% - 24px) / 3)), 1fr)); gap: 12px; }
+@media (min-width: 1000px) { .kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.kpi-label { font-size: .85rem; color: var(--muted); display: flex; justify-content: space-between; gap: 6px; align-items: baseline; }
+.kpi-num { font-size: 2rem; font-weight: 600; line-height: 1.15; margin: 4px 0; font-variant-numeric: tabular-nums; }
+.kpi-sub { font-size: .85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.linkbtn { background: none; border: 0; padding: 0; color: var(--c0); font: inherit; font-size: .8rem; cursor: pointer; text-decoration: underline; }
+.bad { color: var(--hi); }
+.good { color: var(--ok); }
+.btn { font: inherit; font-size: .95rem; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.btn:hover { border-color: var(--fg); }
+.btn.primary { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.btn.danger { background: var(--hi); color: #fff; border-color: var(--hi); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); flex-wrap: wrap; }
+.seg button { font: inherit; font-size: .85rem; color: var(--muted); background: transparent; border: 0; padding: 5px 10px; cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--fg); font-weight: 600; box-shadow: inset 0 -3px 0 var(--fg); background: var(--bg); }
+.risk { display: inline-block; padding: 1px 10px; border: 2px solid transparent; border-radius: 999px; font-size: .8rem; font-weight: 600; line-height: 1.5; white-space: nowrap; }
+.risk.hi { background: var(--hi); border-color: var(--hi); color: #fff; }
+.risk.mid { background: var(--mid); border-color: var(--mid); color: #1f1f1f; }
+.risk.lo { background: transparent; border-color: var(--lo); color: var(--fg); }
+.board { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 10px; }
+.bed { background: var(--panel); border: 2px solid var(--line); border-radius: var(--radius); padding: 14px 12px 12px; display: flex; flex-direction: column; gap: 4px; font-size: .85rem; cursor: pointer; text-align: left; color: var(--fg); font-family: inherit; min-width: 0; }
+.bed:focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; }
+.bed.hi { background: color-mix(in srgb, var(--hi) 22%, var(--panel)); border-color: var(--hi); box-shadow: inset 0 6px 0 var(--hi); }
+.bed.mid { background: color-mix(in srgb, var(--mid) 24%, var(--panel)); border-color: var(--mid); box-shadow: inset 0 6px 0 var(--mid); }
+.bed.lo { background: color-mix(in srgb, var(--lo) 8%, var(--panel)); border-color: color-mix(in srgb, var(--lo) 55%, var(--line)); }
+.bed.empty { background: transparent; border: 1px dashed var(--line); color: var(--muted); min-height: 96px; justify-content: center; }
+/* 翻頁效果：卡片翻過去變成編輯視窗，關閉後再翻回來 */
+.bed { backface-visibility: hidden; transform-origin: center; }
+.bed.flip-out { animation: bed-flip-out .3s cubic-bezier(.5, 0, .9, .4) forwards; }
+.bed.flipped { transform: perspective(700px) rotateY(90deg); }
+.bed.flip-in { animation: bed-flip-in .38s cubic-bezier(.15, .7, .3, 1); }
+@keyframes bed-flip-out { from { transform: perspective(700px) rotateY(0); } to { transform: perspective(700px) rotateY(90deg); } }
+@keyframes bed-flip-in { from { transform: perspective(700px) rotateY(-90deg); } to { transform: perspective(700px) rotateY(0); } }
+dialog.dlg.flip-in { animation: dlg-flip-in .4s cubic-bezier(.15, .7, .3, 1); }
+@keyframes dlg-flip-in { from { transform: perspective(1600px) rotateY(-90deg); opacity: .3; } to { transform: perspective(1600px) rotateY(0); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .bed.flip-out, .bed.flip-in, dialog.dlg.flip-in { animation: none; }
+  .bed.flipped { transform: none; }
+}
+.bed-top { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.bed-no { font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.bed-dx { font-size: .95rem; font-weight: 600; line-height: 1.35; }
+.bed-meta, .bed-upd { color: var(--muted); font-variant-numeric: tabular-nums; }
+.bed-upd { margin-top: auto; padding-top: 2px; font-size: .78rem; }
+.up { color: var(--hi); font-weight: 600; }
+.badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.badge { display: inline-block; padding: 0 6px; border: 1px solid var(--line); border-radius: 999px; line-height: 1.6; white-space: nowrap; background: var(--panel); }
+.badge.alert { border-color: var(--hi); }
+.badge.warn { border-color: var(--mid); }
+.badge.transfer { border: 2px solid var(--fg); border-radius: 2px; padding: 0 8px; font-weight: 600; }
+.badge.transfer.eval { border-style: dashed; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(220px, calc((100% - 24px) / 3)), 1fr)); gap: 12px; }
+.tablewrap { overflow-x: auto; }
+table.t { width: 100%; border-collapse: collapse; font-size: .85rem; font-variant-numeric: tabular-nums; }
+table.t th, table.t td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+table.t th { color: var(--muted); font-weight: 600; }
+table.t .num { text-align: right; }
+table.t td.wrap { white-space: normal; min-width: 180px; }
+table.t tr.click { cursor: pointer; }
+table.t tr.click:hover td { background: color-mix(in srgb, var(--fg) 5%, transparent); }
+table.t tr.hi td { background: color-mix(in srgb, var(--hi) 16%, transparent); }
+table.t tr.mid td { background: color-mix(in srgb, var(--mid) 18%, transparent); }
+.msgcell { color: var(--muted); padding: 14px 10px !important; }
+.bars { display: flex; flex-direction: column; gap: 10px; }
+.bb { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; font-size: .85rem; }
+.bb-val { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bb-track { grid-column: 1 / -1; position: relative; height: 8px; border-radius: 4px; background: var(--grid); }
+.bb-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; }
+.bb-goal { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ref); }
+.bb-miss { grid-column: 1 / -1; color: var(--muted); font-size: .78rem; }
+.chart { position: relative; min-height: 120px; }
+.chart svg { display: block; overflow: visible; }
+.chart .ax { fill: var(--muted); font-size: 11px; font-family: inherit; }
+.chart .grid { stroke: var(--grid); }
+.chart .axis { stroke: var(--axis); }
+.chart .refl { stroke: var(--ref); stroke-dasharray: 4 3; }
+.tip { position: absolute; top: 0; z-index: 3; pointer-events: none; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(0,0,0,.15); border-radius: 8px; padding: 6px 10px; font-size: .8rem; line-height: 1.5; white-space: pre-line; max-width: 260px; }
+.legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: .8rem; color: var(--muted); margin-bottom: 4px; }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.q-top { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.q-num { font-size: 1.8rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.ratio { font-size: 1.8rem; font-weight: 600; font-variant-numeric: tabular-nums; margin: 4px 0; }
+.tag { display: inline-block; font-size: .78rem; border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; color: var(--muted); }
+.tag.now { border-color: var(--fg); color: var(--fg); font-weight: 600; }
+details.notes { font-size: .85rem; color: var(--muted); }
+details.notes summary { cursor: pointer; color: var(--fg); }
+details.notes ul { margin: 8px 0 0; padding-left: 1.2em; }
+dialog.dlg { border: 2px solid var(--fg); border-radius: 12px; padding: 0; width: min(820px, 96vw); max-height: 92vh; background: var(--panel); color: var(--fg); }
+dialog.dlg::backdrop { background: rgba(0,0,0,.45); }
+.dlg-body { padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.dlg-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; position: sticky; top: -18px; background: var(--panel); padding: 6px 0; z-index: 1; }
+fieldset.fs { border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin: 0; display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; min-width: 0; }
+fieldset.fs legend { font-size: .85rem; font-weight: 600; padding: 0 4px; }
+fieldset.fs > .note { width: 100%; }
+.field { display: flex; flex-direction: column; gap: 4px; font-size: .82rem; color: var(--muted); flex: 1 1 140px; min-width: 120px; }
+.field.wide { flex: 2 1 260px; }
+.input, .select { font: inherit; font-size: .95rem; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; min-width: 0; width: 100%; }
+.check { display: inline-flex; align-items: center; gap: 6px; font-size: .95rem; flex: 0 0 auto; min-width: 150px; padding-bottom: 6px; }
+.check input { width: 18px; height: 18px; }
+.devrow { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; width: 100%; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.msg { font-size: .85rem; color: var(--hi); }
+.discharge { border-top: 1px solid var(--line); padding-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 10px 18px; border-radius: 999px; font-size: .95rem; z-index: 10; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+@media print {
+  .toolbar, .banner, .seg, .linkbtn, dialog, .toast, .noprint { display: none !important; }
+  body { background: #fff; }
+  .app { padding: 0; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div>
+      <h1 id="unit-title">加護病房 戰情室</h1>
+      <p class="sub"><span class="lock">資料只存在這台電腦</span>　最後儲存 <span id="last-saved">—</span>・上次匯出備份 <span id="last-backup">—</span></p>
+    </div>
+    <div class="toolbar">
+      <button type="button" class="btn" id="btn-status">更新急診與護理人力</button>
+      <button type="button" class="btn" id="btn-settings">單位設定</button>
+      <button type="button" class="btn" id="btn-export">匯出備份</button>
+      <button type="button" class="btn" id="btn-import">匯入備份</button>
+      <input type="file" id="file-import" accept=".json,application/json" hidden>
+    </div>
+  </header>
+
+  <div class="banner demo" id="demo-banner" hidden>目前顯示的是示範資料（模擬病人，不是真實資料）。<button type="button" class="btn" id="btn-clear-demo">清空示範資料，開始正式使用</button></div>
+  <div class="banner warn" id="backup-banner" hidden><span id="backup-text"></span><button type="button" class="btn" id="btn-export2">立即匯出備份</button></div>
+  <div class="banner err" id="storage-banner" hidden>這個瀏覽器目前無法儲存資料（可能是無痕視窗，或瀏覽器關閉了網站資料儲存）。輸入的內容在關閉視窗後會消失，請改用一般視窗開啟。</div>
+  <div class="banner err" id="import-banner" hidden><span id="import-text"></span></div>
+
+  <p class="lede" id="lede"></p>
+
+  <section class="kpis" id="kpis" aria-label="即時指標"></section>
+
+  <section class="sec" id="board-sec">
+    <div class="row">
+      <h2>床位圖</h2>
+      <div class="seg" role="group" aria-label="依風險等級篩選">
+        <button type="button" data-rf="all" aria-pressed="true">全部床位</button>
+        <button type="button" data-rf="hi" aria-pressed="false"><span class="risk hi">高風險</span></button>
+        <button type="button" data-rf="mid" aria-pressed="false"><span class="risk mid">中風險</span></button>
+        <button type="button" data-rf="lo" aria-pressed="false"><span class="risk lo">低風險</span></button>
+      </div>
+    </div>
+    <div class="board" id="board"></div>
+    <p class="note">點任一床位卡，就能轉入新病人、更新今日資料或辦理轉出。D 後面的數字是該管路或呼吸器的使用天數（放置當天算第 1 天）。</p>
+    <div class="card">
+      <h3>最近床位異動</h3>
+      <div class="tablewrap">
+        <table class="t"><thead><tr><th>時間</th><th>床號</th><th>異動</th><th>說明</th></tr></thead><tbody id="events-body"></tbody></table>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="risk-sec">
+    <h2>重症度與早期警示</h2>
+    <p class="note" id="risk-note"></p>
+    <div class="seg" role="group" aria-label="依風險等級篩選">
+      <button type="button" data-rf="all" aria-pressed="true">全部病人</button>
+      <button type="button" data-rf="hi" aria-pressed="false"><span class="risk hi">高風險</span></button>
+      <button type="button" data-rf="mid" aria-pressed="false"><span class="risk mid">中風險</span></button>
+      <button type="button" data-rf="lo" aria-pressed="false"><span class="risk lo">低風險</span></button>
+    </div>
+    <div class="tablewrap">
+      <table class="t">
+        <thead><tr><th>床號</th><th>風險</th><th>診斷</th><th class="num">ICU 天數</th><th class="num">APACHE II</th><th class="num">SOFA</th><th class="num">SOFA 24h 變化</th><th class="num">NEWS2</th><th class="num">乳酸</th><th>升壓劑</th></tr></thead>
+        <tbody id="risk-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="sec" id="dev-sec">
+    <h2>呼吸器與管路照護</h2>
+    <div class="grid3" id="dev-cards"></div>
+    <div class="grid2">
+      <div class="card">
+        <h3>今日組合式照護（bundle）完成率</h3>
+        <p class="note" id="bundle-note"></p>
+        <div class="bars" id="bundle-bars"></div>
+      </div>
+      <div class="card">
+        <h3>今日待處理事項</h3>
+        <p class="note" id="action-note"></p>
+        <div class="tablewrap">
+          <table class="t"><thead><tr><th>床號</th><th>類別</th><th>說明</th></tr></thead><tbody id="action-body"></tbody></table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="flow-sec">
+    <h2>病人流動（近 30 天）</h2>
+    <p class="note" id="flow-note"></p>
+    <div class="grid2">
+      <div class="card"><h3>每日在床人數</h3><div class="chart" id="chart-census"></div></div>
+      <div class="card">
+        <h3>每日轉入與轉出</h3>
+        <div class="legend"><span><i class="sw" style="background:var(--c0)"></i>轉入</span><span><i class="sw" style="background:var(--c1)"></i>存活轉出</span><span><i class="sw" style="background:var(--c2)"></i>死亡</span></div>
+        <div class="chart" id="chart-inout"></div>
+      </div>
+    </div>
+    <div class="card"><h3>急診待床高峰人數（每日）</h3><div class="chart" id="chart-er"></div></div>
+  </section>
+
+  <section class="sec" id="q-sec">
+    <div class="row">
+      <h2>品質指標（近 12 個月）</h2>
+      <button type="button" class="btn" id="btn-month">輸入每月資料</button>
+    </div>
+    <p class="note">大數字為最近一個完整月份，括號內是與這 12 個月平均的差；所有指標都是越低越好。圖上空心點是本月至今。</p>
+    <div class="grid3" id="q-cards"></div>
+    <details class="notes noprint" id="month-table-wrap">
+      <summary>每月原始數字（點一列可以修改）</summary>
+      <div class="tablewrap" style="margin-top:8px">
+        <table class="t">
+          <thead><tr><th>月份</th><th class="num">病人日</th><th class="num">存活轉出</th><th class="num">死亡</th><th class="num">72h 重返</th><th class="num">呼吸器日</th><th class="num">VAP</th><th class="num">CVC 日</th><th class="num">CLABSI</th><th class="num">導尿管日</th><th class="num">CAUTI</th><th class="num">護理時數</th></tr></thead>
+          <tbody id="month-body"></tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+
+  <section class="sec" id="staff-sec">
+    <h2>護理人力（今日三班）</h2>
+    <div class="grid3" id="staff-cards"></div>
+    <p class="note" id="staff-note"></p>
+  </section>
+
+  <details class="notes" id="notes">
+    <summary>指標定義與資料說明</summary>
+    <ul>
+      <li>所有資料都只存在這台電腦、這個瀏覽器裡，不會上傳到任何地方。換電腦或換瀏覽器看不到，請用「匯出備份」與「匯入備份」搬移資料。</li>
+      <li>清除瀏覽器的網站資料（Cookie 與網站資料）會一併刪除戰情室資料，請定期匯出備份。</li>
+      <li>ICU 天數與管路天數依日期計算，轉入或放置當天算第 1 天，每天自動增加。</li>
+      <li>每日在床人數、病人日與各管路使用日，取每天最後一次儲存時的狀態；當天沒有任何異動時，沿用前一天的狀態。</li>
+      <li>NEWS2：National Early Warning Score 2，原為一般病房設計，用於插管、鎮靜病人時只作趨勢參考。</li>
+      <li>SOFA：序列器官衰竭評估分數；24 小時內上升 ≥ 2 分代表新的器官功能惡化（Sepsis-3 定義）。APACHE II：入住 ICU 首 24 小時的疾病嚴重度分數。</li>
+      <li>ICU 死亡率：當月死亡人數 ÷（存活轉出＋死亡）。72 小時內重返率：72 小時內再入住人數 ÷ 存活轉出人數。平均住 ICU 天數：病人日 ÷（存活轉出＋死亡）。</li>
+      <li>感染密度（‰）：每 1,000 個使用日的感染人次。VAP、CLABSI、CAUTI 的人次與 72 小時重返人數需每月手動輸入；病人日、管路使用日、轉出與死亡人數會由每日紀錄自動計算，也可以手動覆寫。</li>
+      <li>護病比：病人數 ÷ 當班護理師人數，以目前在床人數計算；目前班別依這台電腦的時間判斷。</li>
+      <li>風險門檻、bundle 目標與護病比目標可在「單位設定」調整。</li>
+    </ul>
+  </details>
+</div>
+
+<!-- 床位編輯 -->
+<dialog class="dlg" id="dlg-bed" aria-labelledby="ed-title">
+  <form class="dlg-body" id="bed-form" autocomplete="off" novalidate>
+    <div class="dlg-head"><h2 id="ed-title">編輯 <span id="ed-bed">—</span> 床（<span id="ed-status">—</span>）</h2><button type="button" class="btn" data-close>關閉</button></div>
+    <p class="note" data-mode="occupied">修改後按「儲存更新」。ICU 天數與管路天數依日期自動計算。</p>
+    <p class="note" data-mode="vacant">輸入新病人的資料後按「轉入並儲存」。請只用床號，不要輸入姓名或病歷號。</p>
+    <div class="actions" data-mode="cleaning"><span class="note">這床正在清潔。</span><button type="button" class="btn" id="btn-clean">清潔完成，設為空床</button></div>
+    <fieldset class="fs">
+      <legend>基本資料</legend>
+      <label class="field">年齡<input class="input" type="number" name="age" min="0" max="120" inputmode="numeric"></label>
+      <label class="field">性別<select class="select" name="sex"><option value="">—</option><option value="男">男</option><option value="女">女</option></select></label>
+      <label class="field wide">診斷<input class="input" type="text" name="dx" maxlength="60"></label>
+      <label class="field">ICU 轉入日期<input class="input" type="date" name="admit_date" min="2000-01-01" max="2100-12-31"></label>
+      <label class="field">APACHE II<input class="input" type="number" name="apache2" min="0" max="71" inputmode="numeric"></label>
+    </fieldset>
+    <fieldset class="fs">
+      <legend>評分與檢驗</legend>
+      <label class="field">NEWS2<input class="input" type="number" name="news2" min="0" max="20" inputmode="numeric"></label>
+      <label class="field">SOFA（今日）<input class="input" type="number" name="sofa" min="0" max="24" inputmode="numeric"></label>
+      <label class="field">SOFA（24 小時前）<input class="input" type="number" name="sofa_prev" min="0" max="24" inputmode="numeric"></label>
+      <label class="field">乳酸 mmol/L<input class="input" type="number" name="lactate" min="0" max="30" step="0.1" inputmode="decimal"></label>
+    </fieldset>
+    <fieldset class="fs">
+      <legend>管路與治療</legend>
+      <div class="devrow"><label class="check"><input type="checkbox" name="vent">呼吸器</label><label class="field">開始日期<input class="input" type="date" name="vent_start" min="2000-01-01" max="2100-12-31"></label><label class="field">今日 SBT<select class="select" name="sbt"><option value="">—</option><option value="未執行">未執行</option><option value="通過">通過</option><option value="未通過">未通過</option></select></label></div>
+      <div class="devrow"><label class="check"><input type="checkbox" name="cvc">中心靜脈導管（CVC）</label><label class="field">放置日期<input class="input" type="date" name="cvc_start" min="2000-01-01" max="2100-12-31"></label></div>
+      <div class="devrow"><label class="check"><input type="checkbox" name="foley">導尿管</label><label class="field">放置日期<input class="input" type="date" name="foley_start" min="2000-01-01" max="2100-12-31"></label></div>
+      <div class="devrow"><label class="check"><input type="checkbox" name="vasopressor">使用升壓劑</label><label class="check"><input type="checkbox" name="dnr">DNR</label></div>
+      <div class="devrow"><label class="field">隔離<select class="select" name="isolation"><option value="">無</option><option value="接觸隔離">接觸隔離</option><option value="飛沫隔離">飛沫隔離</option><option value="空氣隔離">空氣隔離</option></select></label><label class="field">轉出計畫<select class="select" name="transfer"><option value="">無</option><option value="可轉出評估中">可轉出評估中</option><option value="待轉出（已申請病床）">待轉出（已申請病床）</option></select></label></div>
+      <p class="note">勾選了管路但沒填日期時，以今天為第 1 天。</p>
+    </fieldset>
+    <fieldset class="fs" data-mode="occupied">
+      <legend>今日 bundle</legend>
+      <label class="field">VAP｜床頭抬高 30–45°<select class="select" name="vap_hob"><option value="">不適用</option><option value="true">已完成</option><option value="false">未完成</option></select></label>
+      <label class="field">VAP｜每日鎮靜中斷／自主呼吸測試<select class="select" name="vap_sat_sbt"><option value="">不適用</option><option value="true">已完成</option><option value="false">未完成</option></select></label>
+      <label class="field">VAP｜口腔照護<select class="select" name="vap_oral"><option value="">不適用</option><option value="true">已完成</option><option value="false">未完成</option></select></label>
+      <label class="field">CLABSI｜評估 CVC 是否仍需留置<select class="select" name="clabsi_review"><option value="">不適用</option><option value="true">已完成</option><option value="false">未完成</option></select></label>
+      <label class="field">CLABSI｜CVC 敷料完整<select class="select" name="clabsi_dressing"><option value="">不適用</option><option value="true">已完成</option><option value="false">未完成</option></select></label>
+      <label class="field">CAUTI｜評估導尿管是否仍需留置<select class="select" name="cauti_review"><option value="">不適用</option><option value="true">已完成</option><option value="false">未完成</option></select></label>
+      <p class="note">沒有使用該管路時，相關項目自動視為不適用。新轉入的病人，bundle 從下次更新開始記錄。</p>
+    </fieldset>
+    <div class="actions">
+      <button type="submit" class="btn primary" data-mode="vacant">轉入並儲存</button>
+      <button type="submit" class="btn primary" data-mode="occupied">儲存更新</button>
+      <span class="msg" id="ed-msg"></span>
+    </div>
+    <div class="discharge" data-mode="occupied">
+      <h3>轉出</h3>
+      <div class="devrow">
+        <label class="field">去向<select class="select" id="out-dest"><option value="轉普通病房">轉普通病房</option><option value="轉其他加護病房">轉其他加護病房</option><option value="轉院">轉院</option><option value="死亡">死亡</option><option value="病危自動出院">病危自動出院</option></select></label>
+        <button type="button" class="btn danger" id="btn-discharge">轉出</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<!-- 急診與護理人力 -->
+<dialog class="dlg" id="dlg-status" aria-labelledby="st-title">
+  <form class="dlg-body" id="status-form" autocomplete="off" novalidate>
+    <div class="dlg-head"><h2 id="st-title">更新急診與護理人力</h2><button type="button" class="btn" data-close>關閉</button></div>
+    <fieldset class="fs">
+      <legend>急診</legend>
+      <label class="field">待床人數<input class="input" type="number" name="er_waiting" min="0" max="99" inputmode="numeric"></label>
+      <label class="field">最長已等（小時）<input class="input" type="number" name="er_longest_wait_hr" min="0" max="999" step="0.5" inputmode="decimal"></label>
+      <label class="field">病房會診評估中<input class="input" type="number" name="ward_consult_pending" min="0" max="99" inputmode="numeric"></label>
+    </fieldset>
+    <fieldset class="fs">
+      <legend>今日各班護理師人數</legend>
+      <label class="field">白班 08:00–16:00<input class="input" type="number" name="day" min="0" max="99" inputmode="numeric"></label>
+      <label class="field">小夜班 16:00–24:00<input class="input" type="number" name="eve" min="0" max="99" inputmode="numeric"></label>
+      <label class="field">大夜班 00:00–08:00<input class="input" type="number" name="night" min="0" max="99" inputmode="numeric"></label>
+    </fieldset>
+    <div class="actions"><button type="submit" class="btn primary">儲存</button><span class="msg" id="st-msg"></span></div>
+  </form>
+</dialog>
+
+<!-- 單位設定 -->
+<dialog class="dlg" id="dlg-settings" aria-labelledby="set-title">
+  <form class="dlg-body" id="settings-form" autocomplete="off" novalidate>
+    <div class="dlg-head"><h2 id="set-title">單位設定</h2><button type="button" class="btn" data-close>關閉</button></div>
+    <p class="note" id="set-intro" hidden>示範資料已清空。請先確認單位名稱與床數，之後點床位卡就能開始輸入病人。</p>
+    <fieldset class="fs">
+      <legend>單位</legend>
+      <label class="field wide">單位名稱<input class="input" type="text" name="unit_name" maxlength="30"></label>
+      <label class="field">床數<input class="input" type="number" name="unit_beds" min="1" max="60" inputmode="numeric"></label>
+    </fieldset>
+    <fieldset class="fs">
+      <legend>警示門檻與目標</legend>
+      <label class="field">高風險：NEWS2 ≥<input class="input" type="number" name="newsHigh" min="0" max="20"></label>
+      <label class="field">高風險：SOFA 24h 上升 ≥<input class="input" type="number" name="sofaRise" min="1" max="24"></label>
+      <label class="field">中風險：NEWS2 ≥<input class="input" type="number" name="newsMid" min="0" max="20"></label>
+      <label class="field">中風險：乳酸 ≥（mmol/L）<input class="input" type="number" name="lactateMid" min="0" max="30" step="0.1"></label>
+      <label class="field">管路提醒：使用 ≥（天）<input class="input" type="number" name="deviceDays" min="1" max="90"></label>
+      <label class="field">Bundle 目標（%）<input class="input" type="number" name="bundleGoal" min="1" max="100"></label>
+      <label class="field">Bundle 警示線（%）<input class="input" type="number" name="bundleWarn" min="0" max="100"></label>
+      <label class="field">護病比目標 1 :<input class="input" type="number" name="ratioGoal" min="0.5" max="10" step="0.1"></label>
+    </fieldset>
+    <div class="actions"><button type="submit" class="btn primary">儲存設定</button><span class="msg" id="set-msg"></span></div>
+    <fieldset class="fs">
+      <legend>資料</legend>
+      <button type="button" class="btn" id="btn-load-demo">載入示範資料</button>
+      <button type="button" class="btn danger" id="btn-wipe">清除所有資料</button>
+      <p class="note">兩個按鈕都會取代這台電腦上目前的戰情室資料，執行前請先匯出備份。</p>
+    </fieldset>
+  </form>
+</dialog>
+
+<!-- 每月資料 -->
+<dialog class="dlg" id="dlg-month" aria-labelledby="m-title">
+  <form class="dlg-body" id="month-form" autocomplete="off" novalidate>
+    <div class="dlg-head"><h2 id="m-title">輸入每月資料</h2><button type="button" class="btn" data-close>關閉</button></div>
+    <label class="field" style="max-width:240px">月份<select class="select" name="month" id="m-month"></select></label>
+    <fieldset class="fs">
+      <legend>每月手動輸入</legend>
+      <label class="field">VAP 人次<input class="input" type="number" name="vap" min="0" max="999" inputmode="numeric"></label>
+      <label class="field">CLABSI 人次<input class="input" type="number" name="clabsi" min="0" max="999" inputmode="numeric"></label>
+      <label class="field">CAUTI 人次<input class="input" type="number" name="cauti" min="0" max="999" inputmode="numeric"></label>
+      <label class="field">72 小時內重返人數<input class="input" type="number" name="readmit72" min="0" max="999" inputmode="numeric"></label>
+      <label class="field">每病人日護理時數<input class="input" type="number" name="nurse_hppd" min="0" max="48" step="0.1" inputmode="decimal"></label>
+      <p class="note">留空代表這個月還沒輸入，該項指標不會計算。</p>
+    </fieldset>
+    <fieldset class="fs">
+      <legend>手動覆寫（留空就用每日紀錄自動計算的值）</legend>
+      <label class="field">病人日<input class="input" type="number" name="patient_days" min="0" inputmode="numeric"></label>
+      <label class="field">存活轉出<input class="input" type="number" name="discharges_alive" min="0" inputmode="numeric"></label>
+      <label class="field">死亡<input class="input" type="number" name="deaths" min="0" inputmode="numeric"></label>
+      <label class="field">呼吸器使用日<input class="input" type="number" name="vent_days" min="0" inputmode="numeric"></label>
+      <label class="field">CVC 使用日<input class="input" type="number" name="cvc_days" min="0" inputmode="numeric"></label>
+      <label class="field">導尿管使用日<input class="input" type="number" name="foley_days" min="0" inputmode="numeric"></label>
+    </fieldset>
+    <div class="actions"><button type="submit" class="btn primary">儲存這個月</button><span class="msg" id="m-msg"></span></div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+'use strict';
+(() => {
+  // ================= 常數 =================
+  const STORE_KEY = 'icu-warroom-v1';
+  const DEFAULT_TH = { newsHigh: 7, sofaRise: 2, newsMid: 5, lactateMid: 2, deviceDays: 7, bundleGoal: 95, bundleWarn: 80, ratioGoal: 2 };
+  const SHIFTS = [
+    { key: 'day', name: '白班', hours: '08:00–16:00' },
+    { key: 'eve', name: '小夜班', hours: '16:00–24:00' },
+    { key: 'night', name: '大夜班', hours: '00:00–08:00' },
+  ];
+  const BUNDLE_ITEMS = [
+    ['vap_hob', 'VAP', '床頭抬高 30–45°', 'vent'],
+    ['vap_sat_sbt', 'VAP', '每日鎮靜中斷／自主呼吸測試', 'vent'],
+    ['vap_oral', 'VAP', '口腔照護', 'vent'],
+    ['clabsi_review', 'CLABSI', '每日評估 CVC 是否仍需留置', 'cvc'],
+    ['clabsi_dressing', 'CLABSI', 'CVC 敷料完整', 'cvc'],
+    ['cauti_review', 'CAUTI', '每日評估導尿管是否仍需留置', 'foley'],
+  ];
+  const LV = { hi: '高', mid: '中', lo: '低' };
+  const MONTH_FIELDS = ['vap', 'clabsi', 'cauti', 'readmit72', 'nurse_hppd', 'patient_days', 'discharges_alive', 'deaths', 'vent_days', 'cvc_days', 'foley_days'];
+
+  // ================= 小工具 =================
+  const $ = (id) => document.getElementById(id);
+  function h(tag, attrs, ...kids) {
+    const el = document.createElement(tag);
+    if (attrs) for (const [k, v] of Object.entries(attrs)) {
+      if (v === null || v === undefined || v === false) continue;
+      if (k === 'class') el.className = v;
+      else if (k === 'style') el.style.cssText = v;
+      else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v === true ? '' : String(v));
+    }
+    for (const c of kids.flat()) if (c !== null && c !== undefined && c !== false) el.append(c instanceof Node ? c : String(c));
+    return el;
+  }
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  function sv(tag, attrs, text) {
+    const el = document.createElementNS(SVGNS, tag);
+    for (const [k, v] of Object.entries(attrs || {})) if (v !== null && v !== undefined) el.setAttribute(k, String(v));
+    if (text !== undefined) el.textContent = text;
+    return el;
+  }
+  const pad = (n) => String(n).padStart(2, '0');
+  const dateStr = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const todayStr = () => dateStr(new Date());
+  const addDays = (s, n) => { const [y, m, d] = s.split('-').map(Number); return dateStr(new Date(y, m - 1, d + n)); };
+  const dayDiff = (a, b) => { const A = a.split('-').map(Number), B = b.split('-').map(Number); return Math.round((Date.UTC(B[0], B[1] - 1, B[2]) - Date.UTC(A[0], A[1] - 1, A[2])) / 864e5); };
+  const isDate = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
+  const dayN = (s) => (isDate(s) ? dayDiff(s, todayStr()) + 1 : null);
+  const monthStr = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+  const addMonths = (ym, n) => { const [y, m] = ym.split('-').map(Number); return monthStr(new Date(y, m - 1 + n, 1)); };
+  const monthLabel = (ym) => { const [y, m] = ym.split('-').map(Number); return `${y} 年 ${m} 月`; };
+  const num = (v) => (v === null || v === undefined || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
+  const r1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : null);
+  const f1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : '—');
+  const fInt = (v) => (Number.isFinite(v) ? String(Math.round(v)) : '—');
+  const signed = (v) => (Number.isFinite(v) ? `${v > 0 ? '+' : v < 0 ? '-' : '±'}${Math.abs(v).toFixed(1)}` : '—');
+  const fWhen = (iso) => { if (!iso) return '—'; const t = new Date(iso); return Number.isNaN(t.getTime()) ? '—' : `${pad(t.getMonth() + 1)}/${pad(t.getDate())} ${pad(t.getHours())}:${pad(t.getMinutes())}`; };
+  const mmdd = (s) => `${s.slice(5, 7)}/${s.slice(8, 10)}`;
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const bedIds = (n) => Array.from({ length: n }, (_, i) => pad(i + 1));
+  const sum = (a) => a.reduce((s, v) => s + (Number.isFinite(v) ? v : 0), 0);
+  const mean = (a) => { const v = a.filter(Number.isFinite); return v.length ? sum(v) / v.length : null; };
+  const validDate = (el) => !!(el && el.value && el.validity.valid && isDate(el.value) && Number(el.value.slice(0, 4)) >= 2000);
+
+  // ================= 資料 =================
+  function emptyState() {
+    return {
+      version: 1, demo: false,
+      unit: { name: '加護病房', beds: 20 },
+      th: { ...DEFAULT_TH },
+      beds: {}, events: [], days: {}, months: {},
+      flow: { er_waiting: 0, er_longest_wait_hr: null, ward_consult_pending: 0, updated_at: null },
+      staff: { day: 8, eve: 8, night: 7 },
+      saved_at: null, backup_at: null,
+    };
+  }
+  function normalize(st) {
+    const b = emptyState();
+    return {
+      ...b, ...st,
+      unit: { ...b.unit, ...(st.unit || {}) }, th: { ...DEFAULT_TH, ...(st.th || {}) },
+      flow: { ...b.flow, ...(st.flow || {}) }, staff: { ...b.staff, ...(st.staff || {}) },
+      beds: st.beds && typeof st.beds === 'object' ? st.beds : {},
+      events: Array.isArray(st.events) ? st.events : [],
+      days: st.days && typeof st.days === 'object' ? st.days : {},
+      months: st.months && typeof st.months === 'object' ? st.months : {},
+    };
+  }
+  function demoState() {
+    const st = emptyState();
+    st.demo = true;
+    st.unit = { name: '內科加護病房（示範）', beds: 20 };
+    const t = todayStr();
+    const start = (d) => (d === null ? null : addDays(t, -(d - 1)));
+    // bed, age, sex, dx, icuDay, apache2, sofa, dSofa, news2, lactate, vaso, vent, ventDay, sbt, cvc, cvcDay, foley, foleyDay, isolation, dnr, transfer, hob, sat, oral, clabsiReview, dressing, cautiReview
+    const P = [
+      ['01', 72, '男', '社區型肺炎併敗血性休克', 3, 26, 11, 2, 9, 4.1, true, true, 3, '未執行', true, 3, true, 3, '飛沫隔離', false, '', true, null, true, true, true, true],
+      ['02', 65, '女', '泌尿道感染併敗血性休克', 2, 22, 9, 1, 8, 3.2, true, false, null, null, true, 2, true, 2, '', false, '', null, null, null, true, true, true],
+      ['03', 80, '男', 'COPD 急性惡化併呼吸衰竭', 6, 18, 5, -1, 5, 1.1, false, true, 6, '未通過', false, null, true, 6, '', false, '', true, true, true, null, null, false],
+      ['04', 58, '男', '食道靜脈瘤出血', 2, 17, 6, 0, 6, 2.4, false, false, null, null, true, 2, true, 2, '', false, '', null, null, null, true, true, true],
+      ['05', 77, '女', '院內肺炎併 ARDS', 9, 24, 8, 2, 7, 2.8, true, true, 9, '未執行', true, 9, true, 9, '接觸隔離', false, '', true, false, true, true, false, true],
+      ['06', 45, '女', '糖尿病酮酸中毒', 1, 12, 2, 0, 4, 1.6, false, false, null, null, false, null, false, null, '', false, '', null, null, null, null, null, null],
+      ['07', 69, '男', '急性心衰竭併肺水腫', 4, 19, 4, -2, 3, 1.0, false, false, null, null, true, 4, true, 4, '', false, '待轉出（已申請病床）', null, null, null, true, true, false],
+      ['08', 83, '女', '心跳停止後照護', 2, 31, 12, 1, 9, 5.6, true, true, 2, '未執行', true, 2, true, 2, '', true, '', true, null, true, true, true, true],
+      ['09', 61, '男', '肝硬化併肝性腦病變', 5, 20, 7, 0, 5, 2.1, false, false, null, null, true, 5, true, 5, '', false, '', null, null, null, false, true, true],
+      ['10', 54, '男', '壞死性胰臟炎', 11, 21, 6, -1, 4, 1.3, false, false, null, null, true, 11, false, null, '', false, '', null, null, null, true, true, null],
+      ['11', 74, '女', '肺栓塞', 3, 16, 3, -1, 2, 0.9, false, false, null, null, false, null, false, null, '', false, '待轉出（已申請病床）', null, null, null, null, null, null],
+      ['12', 88, '男', '吸入性肺炎併呼吸衰竭', 14, 23, 6, 0, 5, 1.4, false, true, 14, '未通過', true, 14, true, 14, '接觸隔離', true, '', true, true, false, false, true, false],
+      ['13', 50, '女', '急性腎損傷併高血鉀', 2, 15, 4, 1, 3, 1.2, false, false, null, null, true, 2, true, 2, '', false, '', null, null, null, true, true, true],
+      ['14', 67, '男', '流感併病毒性肺炎', 4, 19, 7, 3, 8, 2.6, false, true, 1, '未執行', true, 1, true, 4, '飛沫隔離', false, '', false, false, true, true, true, true],
+      ['15', 79, '女', '消化性潰瘍出血', 1, 14, 3, 0, 4, 1.8, false, false, null, null, false, null, true, 1, '', false, '', null, null, null, null, null, true],
+      ['16', 71, '男', '疑似肺結核併呼吸衰竭', 3, 18, 5, -1, 4, 1.0, false, true, 3, '通過', false, null, true, 3, '空氣隔離', false, '', true, true, true, null, null, true],
+      ['17', 63, '女', '膽管炎併敗血症', 6, 17, 3, -2, 2, 0.8, false, false, null, null, true, 6, false, null, '', false, '可轉出評估中', null, null, null, false, true, null],
+    ];
+    const now = new Date().toISOString();
+    for (const p of P) {
+      const [bed, age, sex, dx, icu, apache2, sofa, dS, news2, lactate, vaso, vent, vd, sbt, cvc, cd, foley, fd, iso, dnr, transfer, hob, sat, oral, cr, dr, ur] = p;
+      st.beds[bed] = {
+        bed, status: '使用中', age, sex, dx, admit_date: start(icu), apache2, news2, sofa, sofa_prev: sofa - dS, lactate,
+        vasopressor: vaso, vent, vent_start: start(vd), sbt, cvc, cvc_start: start(cd), foley, foley_start: start(fd),
+        isolation: iso, dnr, transfer, vap_hob: hob, vap_sat_sbt: sat, vap_oral: oral, clabsi_review: cr, clabsi_dressing: dr, cauti_review: ur,
+        updated_at: now,
+      };
+    }
+    st.beds['18'] = { bed: '18', status: '空床', updated_at: now };
+    st.beds['19'] = { bed: '19', status: '清潔中', updated_at: now };
+    st.beds['20'] = { bed: '20', status: '空床', updated_at: now };
+    // 近 30 天：在床, 轉入, 存活轉出, 死亡, 急診待床高峰, 呼吸器
+    const C = [[16,3,2,0,1,6],[16,2,2,0,2,7],[16,2,2,0,0,9],[17,2,1,0,3,7],[16,1,2,0,3,6],[15,3,3,1,0,7],[14,2,3,0,0,6],[12,2,4,0,0,6],[13,3,2,0,3,6],[14,5,4,0,0,6],[13,2,2,1,0,6],[14,3,2,0,1,7],[15,3,2,0,3,6],[16,3,1,1,0,6],[18,4,2,0,3,7],[18,3,3,0,0,8],[17,2,2,1,2,6],[16,2,2,1,3,9],[16,2,2,0,1,8],[19,4,1,0,4,6],[17,2,4,0,4,7],[17,3,3,0,2,7],[18,4,2,1,1,7],[17,3,4,0,1,7],[18,3,2,0,2,9],[18,2,2,0,3,6],[19,2,1,0,6,7],[19,3,2,1,4,6],[18,2,3,0,3,6],[17,2,3,0,0,7]];
+    C.forEach((r, i) => {
+      st.days[addDays(t, -(C.length - i))] = { census: r[0], adm: r[1], dis: r[2], death: r[3], er_peak: r[4], vent: r[5], cvc: Math.round(r[0] * 0.7), foley: Math.round(r[0] * 0.75) };
+    });
+    // 近 12 個完整月份：存活轉出, 死亡, 72h 重返, 病人日, 呼吸器日, VAP, CVC 日, CLABSI, 導尿管日, CAUTI, 護理時數
+    const Q = [[47,10,0,485,235,0,357,1,362,2,12.4],[50,7,0,532,209,1,386,1,384,1,11.5],[52,8,2,502,250,0,344,0,336,2,12.0],[55,7,1,506,193,0,360,0,359,1,12.4],[46,12,2,540,238,0,387,1,401,2,11.6],[52,10,0,523,234,1,376,1,405,0,12.2],[54,7,1,524,252,1,333,1,397,2,11.6],[48,10,3,521,248,0,350,0,358,0,11.4],[49,12,3,546,231,0,352,1,413,1,12.3],[34,12,2,541,235,1,392,1,390,1,11.8],[49,12,3,493,242,0,347,0,387,0,12.2],[38,9,0,522,198,0,363,1,412,0,11.5]];
+    const cur = monthStr(new Date());
+    Q.forEach((q, i) => {
+      st.months[addMonths(cur, -(Q.length - i))] = {
+        discharges_alive: q[0], deaths: q[1], readmit72: q[2], patient_days: q[3], vent_days: q[4], vap: q[5],
+        cvc_days: q[6], clabsi: q[7], foley_days: q[8], cauti: q[9], nurse_hppd: q[10],
+      };
+    });
+    st.flow = { er_waiting: 3, er_longest_wait_hr: 9.5, ward_consult_pending: 1, updated_at: now };
+    st.staff = { day: 9, eve: 8, night: 7 };
+    return st;
+  }
+
+  let storageOK = true;
+  function storageWorks() {
+    try { localStorage.setItem('__icu_test__', '1'); localStorage.removeItem('__icu_test__'); return true; } catch (e) { return false; }
+  }
+  function load() {
+    try {
+      const raw = localStorage.getItem(STORE_KEY);
+      if (raw) return normalize(JSON.parse(raw));
+    } catch (e) { /* 讀不到就用示範資料 */ }
+    return demoState();
+  }
+  function persist() {
+    S.saved_at = new Date().toISOString();
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); storageOK = true; } catch (e) { storageOK = false; }
+  }
+  function dayRec(d) {
+    const k = d || todayStr();
+    const r = S.days[k] || (S.days[k] = {});
+    r.adm = r.adm || 0; r.dis = r.dis || 0; r.death = r.death || 0;
+    return r;
+  }
+  function snapshotToday() {
+    const occ = Object.values(S.beds).filter((b) => b && b.status === '使用中' && Number(b.bed) <= S.unit.beds);
+    const r = dayRec();
+    r.census = occ.length;
+    r.vent = occ.filter((b) => b.vent === true).length;
+    r.cvc = occ.filter((b) => b.cvc === true).length;
+    r.foley = occ.filter((b) => b.foley === true).length;
+  }
+  function commit() { snapshotToday(); persist(); renderAll(); }
+
+  let S = load();
+  storageOK = storageWorks();
+
+  // ================= 計算 =================
+  function deriveBed(id) {
+    const b = S.beds[id] || { bed: id, status: '空床' };
+    const occ = b.status === '使用中';
+    const on = (k) => occ && b[k] === true;
+    const sofa = occ ? num(b.sofa) : null;
+    const prev = occ ? num(b.sofa_prev) : null;
+    const out = {
+      bed: id, status: b.status || '空床', updated_at: b.updated_at || null,
+      age: occ ? num(b.age) : null, sex: occ ? b.sex || '' : '', dx: occ ? b.dx || '' : '',
+      admit_date: occ ? b.admit_date || null : null, icu_day: occ ? dayN(b.admit_date) : null,
+      apache2: occ ? num(b.apache2) : null, news2: occ ? num(b.news2) : null,
+      sofa, sofa_prev: prev, dsofa: sofa !== null && prev !== null ? sofa - prev : null,
+      lactate: occ ? num(b.lactate) : null, vasopressor: on('vasopressor'), dnr: on('dnr'),
+      vent: on('vent'), vent_start: on('vent') ? b.vent_start || null : null, vent_day: on('vent') ? dayN(b.vent_start) : null, sbt: on('vent') ? b.sbt || '' : '',
+      cvc: on('cvc'), cvc_start: on('cvc') ? b.cvc_start || null : null, cvc_day: on('cvc') ? dayN(b.cvc_start) : null,
+      foley: on('foley'), foley_start: on('foley') ? b.foley_start || null : null, foley_day: on('foley') ? dayN(b.foley_start) : null,
+      isolation: occ ? b.isolation || '' : '', transfer: occ ? b.transfer || '' : '',
+    };
+    for (const [k, , , dev] of BUNDLE_ITEMS) out[k] = out[dev] ? (b[k] === true ? true : b[k] === false ? false : null) : null;
+    out.risk = riskOf(out);
+    return out;
+  }
+  function riskOf(b) {
+    if (b.status !== '使用中') return null;
+    const th = S.th;
+    const why = [];
+    if (b.news2 !== null && b.news2 >= th.newsHigh) why.push(`NEWS2 ${b.news2}`);
+    if (b.dsofa !== null && b.dsofa >= th.sofaRise) why.push(`SOFA 24h +${b.dsofa}`);
+    if (why.length) return { level: 'hi', rank: 3, reason: why.join('、') };
+    if (b.news2 !== null && b.news2 >= th.newsMid) why.push(`NEWS2 ${b.news2}`);
+    if (b.lactate !== null && b.lactate >= th.lactateMid) why.push(`乳酸 ${b.lactate}`);
+    if (why.length) return { level: 'mid', rank: 2, reason: why.join('、') };
+    return { level: 'lo', rank: 1, reason: '' };
+  }
+  function currentShift() {
+    const hr = new Date().getHours();
+    return hr >= 8 && hr < 16 ? 'day' : hr >= 16 ? 'eve' : 'night';
+  }
+  function dailySeries(n) {
+    const t = todayStr();
+    const first = addDays(t, -(n - 1));
+    const keys = Object.keys(S.days).filter(isDate).sort();
+    let last = null;
+    for (const k of keys) { if (k < first && S.days[k].census !== undefined && S.days[k].census !== null) last = S.days[k]; }
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const d = addDays(first, i);
+      const rec = S.days[d];
+      if (rec && rec.census !== undefined && rec.census !== null) last = rec;
+      out.push({
+        date: d,
+        census: last ? num(last.census) : null, vent: last ? num(last.vent) : null,
+        adm: rec ? rec.adm || 0 : 0, dis: rec ? rec.dis || 0 : 0, death: rec ? rec.death || 0 : 0,
+        er_peak: rec && rec.er_peak !== undefined ? num(rec.er_peak) : null,
+      });
+    }
+    return out;
+  }
+  function monthSeries() {
+    const cur = monthStr(new Date());
+    const months = Array.from({ length: 13 }, (_, i) => addMonths(cur, i - 12));
+    const agg = {};
+    const keys = Object.keys(S.days).filter(isDate).sort();
+    const t = todayStr();
+    if (keys.length) {
+      let last = null;
+      for (let d = keys[0], guard = 0; d <= t && guard < 4000; d = addDays(d, 1), guard++) {
+        const rec = S.days[d];
+        if (rec && rec.census !== undefined && rec.census !== null) last = rec;
+        const m = d.slice(0, 7);
+        const a = agg[m] || (agg[m] = { pd: 0, vd: 0, cd: 0, fd: 0, dis: 0, death: 0, known: false });
+        if (last) { a.pd += num(last.census) || 0; a.vd += num(last.vent) || 0; a.cd += num(last.cvc) || 0; a.fd += num(last.foley) || 0; a.known = true; }
+        if (rec) { a.dis += rec.dis || 0; a.death += rec.death || 0; }
+      }
+    }
+    return months.map((m) => {
+      const M = S.months[m] || {};
+      const a = agg[m] && agg[m].known ? agg[m] : null;
+      const pick = (k, auto) => (num(M[k]) !== null ? num(M[k]) : auto);
+      const row = {
+        month: m, partial: m === cur,
+        patient_days: pick('patient_days', a ? a.pd : null),
+        discharges_alive: pick('discharges_alive', a ? a.dis : null),
+        deaths: pick('deaths', a ? a.death : null),
+        vent_days: pick('vent_days', a ? a.vd : null),
+        cvc_days: pick('cvc_days', a ? a.cd : null),
+        foley_days: pick('foley_days', a ? a.fd : null),
+        vap: num(M.vap), clabsi: num(M.clabsi), cauti: num(M.cauti), readmit72: num(M.readmit72), nurse_hppd: num(M.nurse_hppd),
+      };
+      const outs = (row.discharges_alive ?? 0) + (row.deaths ?? 0);
+      const has = (v) => v !== null && v !== undefined;
+      row.mortality = has(row.deaths) && outs > 0 ? r1((row.deaths / outs) * 100) : null;
+      row.readmit = has(row.readmit72) && row.discharges_alive > 0 ? r1((row.readmit72 / row.discharges_alive) * 100) : null;
+      row.alos = has(row.patient_days) && outs > 0 ? r1(row.patient_days / outs) : null;
+      row.vap_rate = has(row.vap) && row.vent_days > 0 ? r1((row.vap / row.vent_days) * 1000) : null;
+      row.clabsi_rate = has(row.clabsi) && row.cvc_days > 0 ? r1((row.clabsi / row.cvc_days) * 1000) : null;
+      row.cauti_rate = has(row.cauti) && row.foley_days > 0 ? r1((row.cauti / row.foley_days) * 1000) : null;
+      return row;
+    });
+  }
+  function model() {
+    const beds = bedIds(S.unit.beds).map(deriveBed);
+    const occ = beds.filter((b) => b.status === '使用中');
+    const series = dailySeries(30);
+    const avgCensus = mean(series.map((r) => r.census));
+    const nurses = (k) => num(S.staff[k]);
+    const shift = currentShift();
+    const devices = [['vent', '呼吸器', 'vent_day'], ['cvc', '中心靜脈導管（CVC）', 'cvc_day'], ['foley', '導尿管', 'foley_day']].map(([k, label, dcol]) => {
+      const on = occ.filter((b) => b[k]);
+      const days = on.map((b) => b[dcol]).filter(Number.isFinite);
+      return { key: k, label, n: on.length, mean: r1(mean(days)), long: days.filter((d) => d >= S.th.deviceDays).length };
+    });
+    const bundles = BUNDLE_ITEMS.map(([k, bundle, element, dev]) => {
+      const elig = occ.filter((b) => b[dev] && b[k] !== null);
+      const done = elig.filter((b) => b[k] === true);
+      return { k, bundle, element, eligible: elig.length, done: done.length, pct: elig.length ? Math.round((done.length / elig.length) * 100) : null, missed: elig.filter((b) => b[k] === false).map((b) => b.bed) };
+    });
+    const actions = [];
+    const add = (b, label, detail) => actions.push({ bed: b.bed, label, detail });
+    for (const b of occ) {
+      if (b.vent) {
+        if (b.vap_hob === false) add(b, 'VAP bundle', '床頭未抬高至 30–45°');
+        if (b.vap_sat_sbt === false) add(b, 'VAP bundle', '今日尚未執行鎮靜中斷／自主呼吸測試');
+        if (b.vap_oral === false) add(b, 'VAP bundle', '口腔照護未完成');
+        if (b.vent_day >= S.th.deviceDays) add(b, '呼吸器脫離', `呼吸器第 ${b.vent_day} 天${b.sbt ? `，今日 SBT：${b.sbt}` : ''}`);
+      }
+      if (b.cvc) {
+        if (b.clabsi_review === false) add(b, 'CVC', `第 ${b.cvc_day ?? '—'} 天，未評估是否仍需留置`);
+        if (b.clabsi_dressing === false) add(b, 'CVC', '敷料不完整，需更換');
+        if (b.cvc_day >= S.th.deviceDays) add(b, 'CVC', `已留置 ${b.cvc_day} 天，評估可否移除`);
+        if (b.transfer) add(b, 'CVC', `${b.transfer}，仍留置 CVC`);
+      }
+      if (b.foley) {
+        if (b.cauti_review === false) add(b, '導尿管', `第 ${b.foley_day ?? '—'} 天，未評估是否仍需留置`);
+        if (b.foley_day >= S.th.deviceDays) add(b, '導尿管', `已留置 ${b.foley_day} 天，評估可否移除`);
+        if (b.transfer) add(b, '導尿管', `${b.transfer}，仍留置導尿管`);
+      }
+    }
+    return {
+      beds, occ, series, devices, bundles, actions, months: monthSeries(), shift,
+      total: S.unit.beds,
+      occPct: S.unit.beds ? Math.round((occ.length / S.unit.beds) * 100) : null,
+      avgPct: avgCensus !== null && S.unit.beds ? Math.round((avgCensus / S.unit.beds) * 100) : null,
+      empty: beds.filter((b) => b.status === '空床').length,
+      cleaning: beds.filter((b) => b.status === '清潔中').length,
+      hi: occ.filter((b) => b.risk.level === 'hi').length,
+      mid: occ.filter((b) => b.risk.level === 'mid').length,
+      vent: occ.filter((b) => b.vent).length, vaso: occ.filter((b) => b.vasopressor).length,
+      iso: occ.filter((b) => b.isolation).length,
+      trReq: occ.filter((b) => b.transfer.startsWith('待轉出')).length,
+      trEval: occ.filter((b) => b.transfer.startsWith('可轉出')).length,
+      ratios: Object.fromEntries(SHIFTS.map((s) => [s.key, nurses(s.key) > 0 ? r1(occ.length / nurses(s.key)) : null])),
+    };
+  }
+
+  // ================= 畫面 =================
+  let M = null;
+  let riskFilter = 'all';
+  let flipBed = null;
+  let flipping = false;
+
+  function renderAll() {
+    M = model();
+    renderHeader();
+    renderKpis();
+    renderBoard();
+    renderEvents();
+    renderRisk();
+    renderDevices();
+    renderFlow();
+    renderQuality();
+    renderStaff();
+  }
+
+  function renderHeader() {
+    const title = `${S.unit.name} 戰情室`;
+    $('unit-title').textContent = title;
+    document.title = title;
+    $('last-saved').textContent = fWhen(S.saved_at);
+    $('last-backup').textContent = S.backup_at ? fWhen(S.backup_at) : '尚未備份';
+    $('demo-banner').hidden = !S.demo;
+    $('storage-banner').hidden = storageOK;
+    const hasData = S.events.length > 0 || Object.keys(S.months).length > 0;
+    const ageDays = S.backup_at ? (Date.now() - new Date(S.backup_at).getTime()) / 864e5 : null;
+    const needBackup = !S.demo && hasData && (ageDays === null || ageDays > 7);
+    $('backup-banner').hidden = !needBackup;
+    $('backup-text').textContent = ageDays === null
+      ? '還沒有匯出過備份。瀏覽器資料被清除時，戰情室資料也會一起消失。'
+      : `已經 ${Math.floor(ageDays)} 天沒有匯出備份。瀏覽器資料被清除時，戰情室資料也會一起消失。`;
+    const L = $('lede');
+    L.replaceChildren('目前 ', h('b', null, M.occ.length), ` / ${M.total} 床使用中（佔床率 `, h('b', null, `${fInt(M.occPct)}%`), '），',
+      h('b', { class: M.hi ? 'bad' : null }, M.hi), ' 位病人屬高風險警示，急診有 ', h('b', null, fInt(num(S.flow.er_waiting))), ' 位病人等待 ICU 床位。');
+  }
+
+  function kpiCard(label, value, sub, opts = {}) {
+    return h('div', { class: 'card' },
+      h('div', { class: 'kpi-label' }, h('span', null, label), opts.edit ? h('button', { type: 'button', class: 'linkbtn', onclick: opts.edit }, '更新') : null),
+      h('div', { class: `kpi-num${opts.cls ? ` ${opts.cls}` : ''}` }, value),
+      h('div', { class: 'kpi-sub' }, sub));
+  }
+  function renderKpis() {
+    const sh = SHIFTS.find((s) => s.key === M.shift);
+    const ratio = M.ratios[M.shift];
+    $('kpis').replaceChildren(
+      kpiCard('佔床率（目前）', `${fInt(M.occPct)}%`, `近 30 天平均 ${M.avgPct === null ? '—' : `${M.avgPct}%`}・空床 ${M.empty}・清潔中 ${M.cleaning}`),
+      kpiCard('急診待床', fInt(num(S.flow.er_waiting)), `最長已等 ${f1(num(S.flow.er_longest_wait_hr))} 小時・病房會診評估中 ${fInt(num(S.flow.ward_consult_pending))}`, { edit: openStatus }),
+      kpiCard('可轉出病人', M.trReq + M.trEval, `已申請病床 ${M.trReq}・評估中 ${M.trEval}`),
+      kpiCard('高風險警示', M.hi, `中風險 ${M.mid}・使用升壓劑 ${M.vaso}`, { cls: 'bad' }),
+      kpiCard('呼吸器使用中', M.vent, `隔離病人 ${M.iso}`),
+      kpiCard(`目前護病比（${sh.name}）`, ratio === null ? '—' : `1 : ${f1(ratio)}`, `${fInt(num(S.staff[M.shift]))} 位護理師／${M.occ.length} 位病人・目標 ≤ 1 : ${S.th.ratioGoal}`,
+        { cls: ratio !== null && ratio > S.th.ratioGoal ? 'bad' : '', edit: openStatus }),
+    );
+  }
+
+  function renderBoard() {
+    const shown = riskFilter === 'all' ? M.beds : M.beds.filter((b) => b.risk && b.risk.level === riskFilter);
+    const board = $('board');
+    if (!shown.length) { board.replaceChildren(h('p', { class: 'note' }, `目前沒有${LV[riskFilter]}風險的病人。`)); return; }
+    board.replaceChildren(...shown.map((b) => {
+      const card = h('button', { type: 'button', class: 'bed', 'data-bed': b.bed, 'aria-label': `編輯 ${b.bed} 床`, onclick: () => openBed(b.bed) });
+      if (flipBed === b.bed) card.classList.add('flipped');
+      const top = h('div', { class: 'bed-top' }, h('span', { class: 'bed-no' }, b.bed));
+      const upd = b.updated_at ? h('div', { class: 'bed-upd' }, `更新 ${fWhen(b.updated_at)}`) : null;
+      if (b.status !== '使用中') {
+        card.classList.add('empty');
+        top.append(h('span', null, b.status));
+        card.append(top);
+        if (upd) card.append(upd);
+        return card;
+      }
+      const lv = b.risk.level;
+      card.classList.add(lv);
+      top.append(h('span', { class: `risk ${lv}` }, `${LV[lv]}風險`));
+      const badges = h('div', { class: 'badges' });
+      const badge = (text, cls) => badges.append(h('span', { class: `badge${cls ? ` ${cls}` : ''}` }, text));
+      if (b.vent) badge(`呼吸器 D${b.vent_day ?? '?'}`, b.vent_day >= S.th.deviceDays ? 'warn' : '');
+      if (b.cvc) badge(`CVC D${b.cvc_day ?? '?'}`, b.cvc_day >= S.th.deviceDays ? 'warn' : '');
+      if (b.foley) badge(`導尿管 D${b.foley_day ?? '?'}`, b.foley_day >= S.th.deviceDays ? 'warn' : '');
+      if (b.vasopressor) badge('升壓劑', 'alert');
+      if (b.isolation) badge(b.isolation, 'warn');
+      if (b.dnr) badge('DNR');
+      if (b.transfer) badge(b.transfer.replace('（已申請病床）', ''), b.transfer.startsWith('待轉出') ? 'transfer' : 'transfer eval');
+      card.append(
+        top,
+        h('div', { class: 'bed-dx' }, b.dx || '（未填診斷）'),
+        h('div', { class: 'bed-meta' }, `ICU 第 ${b.icu_day ?? '—'} 天・${b.age ?? '—'} 歲 ${b.sex}`),
+        h('div', null, 'NEWS2 ', h('span', { class: b.news2 >= S.th.newsHigh ? 'up' : null }, fInt(b.news2)), '・SOFA ', fInt(b.sofa), '（',
+          h('span', { class: b.dsofa >= S.th.sofaRise ? 'up' : null }, b.dsofa === null ? '—' : signed(b.dsofa).replace('.0', '')), '）'),
+      );
+      if (badges.childElementCount) card.append(badges);
+      if (upd) card.append(upd);
+      return card;
+    }));
+  }
+
+  function tableMsg(tbody, cols, text) { tbody.replaceChildren(h('tr', null, h('td', { class: 'msgcell', colspan: cols }, text))); }
+
+  function renderEvents() {
+    const body = $('events-body');
+    const rows = [...S.events].sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 10);
+    if (!rows.length) { tableMsg(body, 4, '還沒有轉入或轉出紀錄。點上方的床位卡就能輸入。'); return; }
+    body.replaceChildren(...rows.map((r) => h('tr', null, h('td', null, fWhen(r.at)), h('td', null, r.bed), h('td', null, r.type),
+      h('td', { class: 'wrap' }, r.type === '轉出' && r.dx ? `${r.detail}（${r.dx}${r.icu_day ? `，ICU 第 ${r.icu_day} 天` : ''}）` : r.detail || '—'))));
+  }
+
+  function renderRisk() {
+    const th = S.th;
+    $('risk-note').textContent = `高風險：NEWS2 ≥ ${th.newsHigh} 或 24 小時內 SOFA 上升 ≥ ${th.sofaRise}。中風險：NEWS2 ≥ ${th.newsMid} 或乳酸 ≥ ${th.lactateMid} mmol/L。NEWS2 原為一般病房設計，用於插管、鎮靜病人時只作趨勢參考。點一列可以編輯該床。`;
+    let rows = M.occ.slice();
+    if (riskFilter !== 'all') rows = rows.filter((b) => b.risk.level === riskFilter);
+    rows.sort((a, b) => b.risk.rank - a.risk.rank || (b.news2 ?? -1) - (a.news2 ?? -1) || a.bed.localeCompare(b.bed));
+    const body = $('risk-body');
+    if (!rows.length) { tableMsg(body, 10, riskFilter === 'all' ? '目前沒有在床病人。' : `目前沒有${LV[riskFilter]}風險的病人。`); return; }
+    body.replaceChildren(...rows.map((b) => {
+      const lv = b.risk.level;
+      return h('tr', { class: `click${lv !== 'lo' ? ` ${lv}` : ''}`, title: b.risk.reason || null, onclick: () => openBed(b.bed) },
+        h('td', null, b.bed), h('td', null, h('span', { class: `risk ${lv}` }, LV[lv])), h('td', null, b.dx),
+        h('td', { class: 'num' }, fInt(b.icu_day)), h('td', { class: 'num' }, fInt(b.apache2)), h('td', { class: 'num' }, fInt(b.sofa)),
+        h('td', { class: `num${b.dsofa >= th.sofaRise ? ' up' : ''}` }, b.dsofa === null ? '—' : signed(b.dsofa).replace('.0', '')),
+        h('td', { class: `num${b.news2 >= th.newsHigh ? ' up' : ''}` }, fInt(b.news2)),
+        h('td', { class: `num${b.lactate >= th.lactateMid ? ' up' : ''}` }, f1(b.lactate)),
+        h('td', null, b.vasopressor ? '使用中' : '—'));
+    }));
+  }
+
+  function renderDevices() {
+    $('dev-cards').replaceChildren(...M.devices.map((d) => h('div', { class: 'card' },
+      h('div', { class: 'kpi-label' }, d.label), h('div', { class: 'kpi-num' }, d.n),
+      h('div', { class: 'kpi-sub' }, `平均第 ${f1(d.mean)} 天・≥ ${S.th.deviceDays} 天 ${d.long} 床`))));
+    $('bundle-note').textContent = `只計入適用的病人，禁忌或不適用者不列入。直線為目標 ${S.th.bundleGoal}%。`;
+    $('action-note').textContent = `由 bundle 未完成項目、管路使用 ≥ ${S.th.deviceDays} 天，以及準備轉出但仍留置管路的病人整理而成。`;
+    $('bundle-bars').replaceChildren(...M.bundles.map((r) => {
+      const p = r.pct;
+      const color = p === null ? 'var(--grid)' : p >= S.th.bundleGoal ? 'var(--ok)' : p >= S.th.bundleWarn ? 'var(--mid)' : 'var(--hi)';
+      return h('div', { class: 'bb' },
+        h('span', null, `${r.bundle}｜${r.element}`),
+        h('span', { class: 'bb-val' }, p === null ? '無適用病人' : `${p}%（${r.done}/${r.eligible}）`),
+        h('div', { class: 'bb-track' }, h('div', { class: 'bb-fill', style: `width:${p ?? 0}%;background:${color}` }), h('div', { class: 'bb-goal', style: `left:calc(${S.th.bundleGoal}% - 1px)` })),
+        r.missed.length ? h('div', { class: 'bb-miss' }, `未完成：${r.missed.join('、')} 床`) : null);
+    }));
+    const body = $('action-body');
+    if (!M.actions.length) { tableMsg(body, 3, '目前沒有待處理事項。'); return; }
+    body.replaceChildren(...M.actions.map((a) => h('tr', { class: 'click', onclick: () => openBed(a.bed) }, h('td', null, a.bed), h('td', null, a.label), h('td', { class: 'wrap' }, a.detail))));
+  }
+
+  // ---------- 圖表 ----------
+  function niceStep(raw) {
+    if (!(raw > 0)) return 1;
+    const p = Math.pow(10, Math.floor(Math.log10(raw)));
+    const f = raw / p;
+    return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
+  }
+  function axisScale(min, max, count) {
+    const step = niceStep((max - min) / count || 1);
+    const lo = Math.floor(min / step) * step;
+    const hi = Math.max(lo + step, Math.ceil(max / step) * step);
+    const ticks = [];
+    for (let v = lo; v <= hi + step / 2; v += step) ticks.push(Math.round(v * 1e6) / 1e6);
+    return { lo, hi, ticks };
+  }
+  function drawChart(el, cfg) {
+    el.replaceChildren();
+    const H = cfg.height || 200;
+    const W = Math.max(220, el.clientWidth || 320);
+    const n = cfg.labels.length;
+    const svg = sv('svg', { width: W, height: H, role: 'img', 'aria-label': cfg.aria || '' });
+    el.append(svg);
+    if (!n || cfg.empty) {
+      el.append(h('p', { class: 'note', style: 'position:absolute;top:40%;left:0;right:0;text-align:center' }, cfg.emptyText || '尚無資料'));
+      return;
+    }
+    const { lo, hi, ticks } = cfg.scale;
+    const top = 12, bottom = H - 24;
+    const y = (v) => bottom - ((v - lo) / (hi - lo)) * (bottom - top);
+    const probe = sv('text', { class: 'ax' }, '');
+    svg.append(probe);
+    let ml = 0;
+    for (const t of ticks) { probe.textContent = cfg.yFmt(t); ml = Math.max(ml, probe.getComputedTextLength()); }
+    probe.remove();
+    ml = Math.ceil(ml) + 12;
+    const mr = 22;
+    const x0 = ml + 2, x1 = W - mr, step = (x1 - x0) / n;
+    const xc = (i) => x0 + step * (i + 0.5);
+    for (const t of ticks) {
+      svg.append(sv('line', { x1: ml, x2: x1, y1: y(t), y2: y(t), class: t === 0 ? 'axis' : 'grid' }));
+      svg.append(sv('text', { x: ml - 6, y: y(t) + 4, class: 'ax', 'text-anchor': 'end' }, cfg.yFmt(t)));
+    }
+    const maxLabels = Math.max(2, Math.floor((x1 - x0) / 54));
+    const every = Math.max(1, Math.ceil(n / maxLabels));
+    for (let i = n - 1; i >= 0; i -= every) svg.append(sv('text', { x: xc(i), y: H - 6, class: 'ax', 'text-anchor': 'middle' }, cfg.labels[i]));
+    for (const r of cfg.refs || []) {
+      if (!Number.isFinite(r.y)) continue;
+      svg.append(sv('line', { x1: ml, x2: x1, y1: y(r.y), y2: y(r.y), class: 'refl' }));
+      if (r.label) svg.append(sv('text', { x: x1, y: y(r.y) - 5, class: 'ax', 'text-anchor': 'end' }, r.label));
+    }
+    const stack = {};
+    for (const s of cfg.series) {
+      if (s.type === 'bar') {
+        const bw = Math.max(1, step * 0.7);
+        s.values.forEach((v, i) => {
+          if (!Number.isFinite(v) || v === 0) return;
+          const key = `${s.group || s.name}:${i}`;
+          const base = stack[key] || 0;
+          const next = base + (s.sign || 1) * v;
+          stack[key] = next;
+          const ya = y(base), yb = y(next);
+          svg.append(sv('rect', { x: xc(i) - bw / 2, width: bw, y: Math.min(ya, yb), height: Math.max(0.5, Math.abs(yb - ya)), fill: s.color, rx: 1 }));
+        });
+      } else {
+        let d = '';
+        let pen = false;
+        s.values.forEach((v, i) => {
+          if (!Number.isFinite(v)) { pen = false; return; }
+          d += `${pen ? 'L' : 'M'}${xc(i).toFixed(1)},${y(v).toFixed(1)}`;
+          pen = true;
+        });
+        svg.append(sv('path', { d, fill: 'none', stroke: s.color, 'stroke-width': 2, 'stroke-linejoin': 'round' }));
+        s.values.forEach((v, i) => {
+          if (!Number.isFinite(v)) return;
+          const hollow = s.partialLast && i === n - 1;
+          svg.append(sv('circle', { cx: xc(i), cy: y(v), r: hollow ? 3.5 : 2.8, fill: hollow ? 'var(--panel)' : s.color, stroke: s.color, 'stroke-width': hollow ? 2 : 0 }));
+        });
+      }
+    }
+    const tip = h('div', { class: 'tip', hidden: true });
+    el.append(tip);
+    const guide = sv('line', { y1: top - 4, y2: bottom, stroke: 'var(--axis)', opacity: 0 });
+    svg.append(guide);
+    const overlay = sv('rect', { x: x0, y: 0, width: Math.max(0, x1 - x0), height: bottom, fill: 'transparent' });
+    svg.append(overlay);
+    const show = (ev) => {
+      const rect = svg.getBoundingClientRect();
+      const mx = ev.clientX - rect.left;
+      const i = Math.max(0, Math.min(n - 1, Math.floor((mx - x0) / step)));
+      guide.setAttribute('x1', xc(i)); guide.setAttribute('x2', xc(i)); guide.setAttribute('opacity', 1);
+      tip.textContent = cfg.tip(i);
+      tip.hidden = false;
+      const w = tip.offsetWidth;
+      tip.style.left = `${Math.max(0, Math.min(xc(i) - w / 2, el.clientWidth - w))}px`;
+    };
+    overlay.addEventListener('pointermove', show);
+    overlay.addEventListener('pointerdown', show);
+    overlay.addEventListener('pointerleave', () => { tip.hidden = true; guide.setAttribute('opacity', 0); });
+  }
+
+  function renderFlow() {
+    const s = M.series;
+    const known = s.filter((r) => r.census !== null);
+    const adm = sum(s.map((r) => r.adm)), dis = sum(s.map((r) => r.dis)), death = sum(s.map((r) => r.death));
+    const avg = mean(s.map((r) => r.census));
+    const erMax = Math.max(0, ...s.map((r) => r.er_peak).filter(Number.isFinite));
+    $('flow-note').textContent = `近 30 天共轉入 ${adm} 人、存活轉出 ${dis} 人、死亡 ${death} 人；每日平均在床 ${f1(avg)} 人，急診待床高峰最多 ${erMax} 人。在床人數取每天最後一次儲存的狀態，最右邊是今天。`;
+    const labels = s.map((r) => mmdd(r.date));
+    const tipText = (i) => { const r = s[i]; return `${mmdd(r.date)}${i === s.length - 1 ? '（今天）' : ''}\n在床 ${r.census ?? '—'} 人・呼吸器 ${r.vent ?? '—'}\n轉入 ${r.adm}・存活轉出 ${r.dis}・死亡 ${r.death}\n急診待床高峰 ${r.er_peak ?? '—'}`; };
+    const total = S.unit.beds;
+    drawChart($('chart-census'), {
+      height: 200, labels, aria: `近 30 天每日在床人數，總床數 ${total} 床`,
+      empty: !known.length, emptyText: '還沒有每日紀錄。',
+      scale: axisScale(0, Math.max(total, ...known.map((r) => r.census)), 4), yFmt: (v) => String(v),
+      refs: [{ y: total, label: `總床數 ${total}` }],
+      series: [{ type: 'line', values: s.map((r) => r.census), color: 'var(--c0)', partialLast: true }],
+      tip: tipText,
+    });
+    const mx = Math.max(1, ...s.map((r) => Math.max(r.adm, r.dis + r.death)));
+    drawChart($('chart-inout'), {
+      height: 200, labels, aria: '每日轉入人數（向上）與存活轉出、死亡人數（向下）',
+      scale: axisScale(-mx, mx, 4), yFmt: (v) => String(Math.abs(v)),
+      series: [
+        { type: 'bar', name: 'adm', group: 'up', sign: 1, values: s.map((r) => r.adm), color: 'var(--c0)' },
+        { type: 'bar', name: 'dis', group: 'down', sign: -1, values: s.map((r) => r.dis), color: 'var(--c1)' },
+        { type: 'bar', name: 'death', group: 'down', sign: -1, values: s.map((r) => r.death), color: 'var(--c2)' },
+      ],
+      tip: tipText,
+    });
+    drawChart($('chart-er'), {
+      height: 140, labels, aria: '每日急診待床高峰人數',
+      empty: !s.some((r) => r.er_peak !== null), emptyText: '還沒有急診待床紀錄，可在「更新急診與護理人力」輸入。',
+      scale: axisScale(0, Math.max(1, erMax), 3), yFmt: (v) => String(v),
+      series: [{ type: 'bar', name: 'er', values: s.map((r) => r.er_peak), color: 'var(--c0)' }],
+      tip: tipText,
+    });
+  }
+
+  const Q_DEFS = [
+    ['mortality', 'ICU 死亡率', (v) => `${f1(v)}%`],
+    ['readmit', '72 小時內重返 ICU 率', (v) => `${f1(v)}%`],
+    ['alos', '平均住 ICU 天數', (v) => `${f1(v)} 天`],
+    ['vap_rate', 'VAP 感染密度', (v) => `${f1(v)}‰`],
+    ['clabsi_rate', 'CLABSI 感染密度', (v) => `${f1(v)}‰`],
+    ['cauti_rate', 'CAUTI 感染密度', (v) => `${f1(v)}‰`],
+  ];
+  function renderQuality() {
+    const rows = M.months;
+    const complete = rows.slice(0, 12);
+    const last = complete[complete.length - 1];
+    const cards = Q_DEFS.map(([k, label, fmt]) => {
+      const avg = mean(complete.map((r) => r[k]));
+      const latest = last[k];
+      const diff = Number.isFinite(latest) && avg !== null ? r1(latest - avg) : null;
+      const chart = h('div', { class: 'chart' });
+      const card = h('div', { class: 'card' },
+        h('h3', null, label),
+        h('div', { class: 'q-top' },
+          h('span', { class: 'q-num' }, Number.isFinite(latest) ? fmt(latest) : '—'),
+          h('span', { class: 'note' }, `${monthLabel(last.month)}`, diff !== null ? h('span', { class: diff < 0 ? 'good' : diff > 0 ? 'bad' : null }, `（${signed(diff)}）`) : '')),
+        chart);
+      return { card, chart, k, label, fmt, avg };
+    });
+    $('q-cards').replaceChildren(...cards.map((c) => c.card));
+    for (const c of cards) {
+      const vals = rows.map((r) => r[c.k]);
+      const has = vals.filter(Number.isFinite);
+      drawChart(c.chart, {
+        height: 130, labels: rows.map((r, i) => (i === 0 || r.month.endsWith('-01') ? `${r.month.slice(0, 4)}/${Number(r.month.slice(5))}` : `${Number(r.month.slice(5))}月`)),
+        aria: `${c.label}近 12 個月趨勢`, empty: !has.length, emptyText: '尚未輸入或資料不足。',
+        scale: axisScale(0, Math.max(...has, 0.1) * 1.15, 3), yFmt: (v) => String(Math.round(v * 10) / 10),
+        refs: [{ y: c.avg, label: '' }],
+        series: [{ type: 'line', values: vals, color: 'var(--c0)', partialLast: true }],
+        tip: (i) => `${monthLabel(rows[i].month)}${rows[i].partial ? '（本月至今）' : ''}\n${c.label} ${Number.isFinite(vals[i]) ? c.fmt(vals[i]) : '—'}\n12 個月平均（虛線）${c.avg === null ? '—' : c.fmt(c.avg)}`,
+      });
+    }
+    const body = $('month-body');
+    body.replaceChildren(...rows.slice().reverse().map((r) => h('tr', { class: 'click', onclick: () => openMonth(r.month) },
+      h('td', null, `${monthLabel(r.month)}${r.partial ? '（本月）' : ''}`),
+      ...['patient_days', 'discharges_alive', 'deaths', 'readmit72', 'vent_days', 'vap', 'cvc_days', 'clabsi', 'foley_days', 'cauti'].map((k) => h('td', { class: 'num' }, fInt(r[k]))),
+      h('td', { class: 'num' }, f1(r.nurse_hppd)))));
+  }
+
+  function renderStaff() {
+    const cur = M.shift;
+    $('staff-cards').replaceChildren(...SHIFTS.map((s) => {
+      const ratio = M.ratios[s.key];
+      return h('div', { class: 'card' },
+        h('div', { class: 'kpi-label' }, h('span', null, `${s.name} ${s.hours}`), h('span', { class: `tag${s.key === cur ? ' now' : ''}` }, s.key === cur ? '目前' : '')),
+        h('div', { class: `ratio${ratio !== null && ratio > S.th.ratioGoal ? ' bad' : ''}` }, ratio === null ? '—' : `1 : ${f1(ratio)}`),
+        h('div', { class: 'kpi-sub' }, `${fInt(num(S.staff[s.key]))} 位護理師／${M.occ.length} 位病人`));
+    }));
+    const complete = M.months.slice(0, 12);
+    const last = complete[complete.length - 1];
+    $('staff-note').textContent = `護病比以目前在床人數計算，目標 ≤ 1 : ${S.th.ratioGoal}，超過時數字轉為紅色。${monthLabel(last.month)}每病人日護理時數 ${f1(last.nurse_hppd)} 小時，12 個月平均 ${f1(r1(mean(complete.map((r) => r.nurse_hppd))))} 小時。`;
+  }
+
+  // ================= 互動 =================
+  let toastTimer = null;
+  function toast(text) {
+    const t = $('toast');
+    t.textContent = text;
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.hidden = true; }, 2600);
+  }
+  document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
+  document.querySelectorAll('[data-rf]').forEach((btn) => btn.addEventListener('click', () => {
+    riskFilter = btn.dataset.rf;
+    document.querySelectorAll('[data-rf]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.rf === riskFilter)));
+    renderBoard();
+    renderRisk();
+  }));
+
+  // ---------- 床位編輯 ----------
+  const bedForm = $('bed-form');
+  let edBed = null, edStatus = null;
+  function setBedMode(status) {
+    const modes = status === '使用中' ? ['occupied'] : status === '清潔中' ? ['vacant', 'cleaning'] : ['vacant'];
+    bedForm.querySelectorAll('[data-mode]').forEach((el) => { el.hidden = !modes.includes(el.dataset.mode); });
+  }
+  function showBedDialog(bed, animate) {
+    const raw = S.beds[bed] || { bed, status: '空床' };
+    edBed = bed;
+    edStatus = raw.status || '空床';
+    $('ed-bed').textContent = bed;
+    $('ed-status').textContent = edStatus;
+    $('ed-msg').textContent = '';
+    setBedMode(edStatus);
+    bedForm.reset();
+    const E = bedForm.elements;
+    const setv = (n, v) => { if (E[n]) E[n].value = v === null || v === undefined ? '' : String(v); };
+    if (edStatus === '使用中') {
+      ['age', 'sex', 'dx', 'admit_date', 'apache2', 'news2', 'sofa', 'lactate', 'vent_start', 'sbt', 'cvc_start', 'foley_start', 'isolation', 'transfer'].forEach((n) => setv(n, raw[n]));
+      setv('sofa_prev', raw.sofa_prev ?? raw.sofa);
+      ['vasopressor', 'vent', 'cvc', 'foley', 'dnr'].forEach((n) => { E[n].checked = raw[n] === true; });
+      for (const [k] of BUNDLE_ITEMS) setv(k, raw[k] === true ? 'true' : raw[k] === false ? 'false' : '');
+    } else {
+      setv('admit_date', todayStr());
+    }
+    const dlg = $('dlg-bed');
+    if (animate) {
+      dlg.classList.add('flip-in');
+      dlg.addEventListener('animationend', () => dlg.classList.remove('flip-in'), { once: true });
+    }
+    dlg.showModal();
+  }
+  const reduceMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const cardFor = (bed) => document.querySelector(`#board .bed[data-bed="${bed}"]`);
+  // 點床位：卡片先翻過去，翻到一半時接上編輯視窗
+  function openBed(bed) {
+    if (flipping || $('dlg-bed').open) return;
+    const card = cardFor(bed);
+    const r = card ? card.getBoundingClientRect() : null;
+    const onScreen = !!r && r.width > 0 && r.bottom > 0 && r.top < window.innerHeight;
+    flipBed = bed;
+    if (!onScreen || reduceMotion()) { showBedDialog(bed, false); return; }
+    flipping = true;
+    card.classList.add('flip-out');
+    const done = () => {
+      if (!flipping) return;
+      flipping = false;
+      card.classList.remove('flip-out');
+      card.classList.add('flipped');
+      showBedDialog(bed, true);
+    };
+    card.addEventListener('animationend', done, { once: true });
+    setTimeout(done, 600);
+  }
+  // 關閉編輯視窗：卡片翻回來，顯示最新內容
+  $('dlg-bed').addEventListener('close', () => {
+    const bed = flipBed;
+    flipBed = null;
+    if (!bed) return;
+    const card = cardFor(bed);
+    if (!card) return;
+    card.classList.remove('flipped', 'flip-out');
+    if (reduceMotion()) return;
+    card.classList.add('flip-in');
+    card.addEventListener('animationend', () => card.classList.remove('flip-in'), { once: true });
+  });
+  bedForm.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    if (!edBed) return;
+    const E = bedForm.elements;
+    if (num(E.age.value) === null || !E.dx.value.trim() || !validDate(E.admit_date)) { $('ed-msg').textContent = '請填寫年齡、診斷與 ICU 轉入日期。'; return; }
+    const wasOcc = edStatus === '使用中';
+    const now = new Date().toISOString();
+    const devStart = (flag, name) => (E[flag].checked ? (validDate(E[name]) ? E[name].value : todayStr()) : null);
+    const sofa = num(E.sofa.value);
+    const prev = num(E.sofa_prev.value);
+    const doc = {
+      bed: edBed, status: '使用中', age: num(E.age.value), sex: E.sex.value, dx: E.dx.value.trim(), admit_date: E.admit_date.value,
+      apache2: num(E.apache2.value), news2: num(E.news2.value), sofa, sofa_prev: prev === null ? sofa : prev, lactate: num(E.lactate.value),
+      vasopressor: E.vasopressor.checked, dnr: E.dnr.checked,
+      vent: E.vent.checked, vent_start: devStart('vent', 'vent_start'), sbt: E.vent.checked ? E.sbt.value : '',
+      cvc: E.cvc.checked, cvc_start: devStart('cvc', 'cvc_start'),
+      foley: E.foley.checked, foley_start: devStart('foley', 'foley_start'),
+      isolation: E.isolation.value, transfer: E.transfer.value, updated_at: now,
+    };
+    for (const [k, , , dev] of BUNDLE_ITEMS) doc[k] = wasOcc && doc[dev] ? (E[k].value === 'true' ? true : E[k].value === 'false' ? false : null) : null;
+    S.beds[edBed] = doc;
+    if (!wasOcc) { S.events.push({ id: uid(), at: now, bed: edBed, type: '轉入', detail: doc.dx }); dayRec().adm += 1; }
+    commit();
+    $('dlg-bed').close();
+    toast(`${edBed} 床已${wasOcc ? '更新' : '轉入'}。`);
+  });
+  $('btn-discharge').addEventListener('click', () => {
+    if (!edBed) return;
+    const dest = $('out-dest').value;
+    if (!confirm(`確定將 ${edBed} 床轉出（${dest}）嗎？\n床位會改為「清潔中」，病人資料會從床位圖移除。`)) return;
+    const b = deriveBed(edBed);
+    const now = new Date().toISOString();
+    S.events.push({ id: uid(), at: now, bed: edBed, type: '轉出', detail: dest, dx: b.dx, icu_day: b.icu_day });
+    const d = dayRec();
+    if (dest === '死亡') d.death += 1; else d.dis += 1;
+    S.beds[edBed] = { bed: edBed, status: '清潔中', updated_at: now };
+    commit();
+    $('dlg-bed').close();
+    toast(`${edBed} 床已轉出，床位改為清潔中。`);
+  });
+  $('btn-clean').addEventListener('click', () => {
+    if (!edBed) return;
+    S.beds[edBed] = { bed: edBed, status: '空床', updated_at: new Date().toISOString() };
+    commit();
+    $('dlg-bed').close();
+    toast(`${edBed} 床已設為空床。`);
+  });
+
+  // ---------- 急診與人力 ----------
+  const stForm = $('status-form');
+  function openStatus() {
+    const E = stForm.elements;
+    E.er_waiting.value = S.flow.er_waiting ?? '';
+    E.er_longest_wait_hr.value = S.flow.er_longest_wait_hr ?? '';
+    E.ward_consult_pending.value = S.flow.ward_consult_pending ?? '';
+    for (const s of SHIFTS) E[s.key].value = S.staff[s.key] ?? '';
+    $('st-msg').textContent = '';
+    $('dlg-status').showModal();
+  }
+  stForm.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const E = stForm.elements;
+    const vals = ['er_waiting', 'er_longest_wait_hr', 'ward_consult_pending', 'day', 'eve', 'night'].map((n) => num(E[n].value));
+    if (vals.some((v) => v !== null && v < 0)) { $('st-msg').textContent = '數字不能是負的。'; return; }
+    const [erw, erl, wcp, day, eve, night] = vals;
+    S.flow = { er_waiting: erw ?? 0, er_longest_wait_hr: erl, ward_consult_pending: wcp ?? 0, updated_at: new Date().toISOString() };
+    S.staff = { day, eve, night };
+    const d = dayRec();
+    d.er_peak = Math.max(num(d.er_peak) ?? 0, erw ?? 0);
+    commit();
+    $('dlg-status').close();
+    toast('急診與護理人力已更新。');
+  });
+
+  // ---------- 單位設定 ----------
+  const setForm = $('settings-form');
+  const TH_KEYS = Object.keys(DEFAULT_TH);
+  function openSettings(intro) {
+    const E = setForm.elements;
+    E.unit_name.value = S.unit.name;
+    E.unit_beds.value = S.unit.beds;
+    for (const k of TH_KEYS) E[k].value = S.th[k];
+    $('set-msg').textContent = '';
+    $('set-intro').hidden = !intro;
+    $('dlg-settings').showModal();
+  }
+  setForm.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const E = setForm.elements;
+    const name = E.unit_name.value.trim();
+    const n = num(E.unit_beds.value);
+    if (!name) { $('set-msg').textContent = '請填寫單位名稱。'; return; }
+    if (n === null || !Number.isInteger(n) || n < 1 || n > 60) { $('set-msg').textContent = '床數請填 1 到 60 的整數。'; return; }
+    const blocked = Object.values(S.beds).filter((b) => b && Number(b.bed) > n && b.status === '使用中').map((b) => b.bed);
+    if (blocked.length) { $('set-msg').textContent = `第 ${blocked.join('、')} 床還有病人，請先轉出再減少床數。`; return; }
+    const th = {};
+    for (const k of TH_KEYS) {
+      const v = num(E[k].value);
+      if (v === null || v < 0) { $('set-msg').textContent = '門檻與目標請填正數。'; return; }
+      th[k] = v;
+    }
+    for (const id of Object.keys(S.beds)) if (Number(id) > n) delete S.beds[id];
+    S.unit = { name, beds: n };
+    S.th = th;
+    commit();
+    $('dlg-settings').close();
+    toast('單位設定已儲存。');
+  });
+  $('btn-load-demo').addEventListener('click', () => {
+    if (!confirm('載入示範資料會取代這台電腦上目前的戰情室資料，確定嗎？')) return;
+    S = demoState();
+    commit();
+    $('dlg-settings').close();
+    toast('已載入示範資料。');
+  });
+  $('btn-wipe').addEventListener('click', () => {
+    if (!confirm('清除後，所有床位、異動紀錄與每月資料都會刪除，而且無法復原。確定嗎？')) return;
+    const keepUnit = { ...S.unit, name: S.unit.name.replace('（示範）', '') }, keepTh = { ...S.th };
+    S = emptyState();
+    S.unit = keepUnit;
+    S.th = keepTh;
+    commit();
+    $('dlg-settings').close();
+    toast('資料已清除。');
+  });
+  $('btn-clear-demo').addEventListener('click', () => {
+    if (!confirm('清空後，所有示範病人與示範統計都會刪除，床位全部變成空床。確定嗎？')) return;
+    S = emptyState();
+    S.unit = { name: '加護病房', beds: 20 };
+    commit();
+    openSettings(true);
+  });
+
+  // ---------- 每月資料 ----------
+  const mForm = $('month-form');
+  function fillMonth(m) {
+    const E = mForm.elements;
+    const rec = S.months[m] || {};
+    const row = M.months.find((r) => r.month === m);
+    for (const k of MONTH_FIELDS) {
+      E[k].value = rec[k] ?? '';
+      if (['patient_days', 'discharges_alive', 'deaths', 'vent_days', 'cvc_days', 'foley_days'].includes(k)) {
+        const auto = row && num(rec[k]) === null ? row[k] : null;
+        E[k].placeholder = auto !== null && auto !== undefined ? `自動：${fInt(auto)}` : '';
+      }
+    }
+    $('m-msg').textContent = '';
+  }
+  function openMonth(m) {
+    const sel = $('m-month');
+    const opts = M.months.slice().reverse().map((r) => h('option', { value: r.month }, `${monthLabel(r.month)}${r.partial ? '（本月）' : ''}`));
+    sel.replaceChildren(...opts);
+    sel.value = m || M.months[11].month;
+    fillMonth(sel.value);
+    $('dlg-month').showModal();
+  }
+  $('m-month').addEventListener('change', (e) => fillMonth(e.target.value));
+  $('btn-month').addEventListener('click', () => openMonth());
+  mForm.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const E = mForm.elements;
+    const m = E.month.value;
+    const rec = {};
+    for (const k of MONTH_FIELDS) {
+      const v = num(E[k].value);
+      if (E[k].value !== '' && (v === null || v < 0)) { $('m-msg').textContent = '請填 0 或正數，留空代表未輸入。'; return; }
+      if (v !== null) rec[k] = v;
+    }
+    if (Object.keys(rec).length) S.months[m] = rec; else delete S.months[m];
+    commit();
+    $('dlg-month').close();
+    toast(`${monthLabel(m)}資料已儲存。`);
+  });
+
+  // ---------- 備份 ----------
+  function exportBackup() {
+    const now = new Date();
+    S.backup_at = now.toISOString();
+    persist();
+    const blob = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = h('a', { href: url, download: `ICU戰情室備份_${dateStr(now).replace(/-/g, '')}_${pad(now.getHours())}${pad(now.getMinutes())}.json` });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    renderHeader();
+    toast('備份檔已下載，請存放在安全的地方。');
+  }
+  $('btn-export').addEventListener('click', exportBackup);
+  $('btn-export2').addEventListener('click', exportBackup);
+  $('btn-import').addEventListener('click', () => $('file-import').click());
+  $('file-import').addEventListener('change', (ev) => {
+    const file = ev.target.files && ev.target.files[0];
+    ev.target.value = '';
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      let data;
+      try { data = JSON.parse(String(reader.result)); } catch (e) { data = null; }
+      const banner = $('import-banner');
+      if (!data || typeof data !== 'object' || data.version !== 1 || typeof data.beds !== 'object') {
+        $('import-text').textContent = '這個檔案不是戰情室的備份檔，沒有匯入。';
+        banner.hidden = false;
+        setTimeout(() => { banner.hidden = true; }, 6000);
+        return;
+      }
+      if (!confirm(`匯入「${file.name}」會取代這台電腦上目前的戰情室資料，確定嗎？`)) return;
+      S = normalize(data);
+      commit();
+      toast('備份已匯入。');
+    };
+    reader.readAsText(file);
+  });
+
+  $('btn-status').addEventListener('click', openStatus);
+  $('btn-settings').addEventListener('click', () => openSettings(false));
+
+  // 其他分頁改了資料時同步
+  window.addEventListener('storage', (e) => {
+    if (e.key !== STORE_KEY || !e.newValue) return;
+    try { S = normalize(JSON.parse(e.newValue)); renderAll(); } catch (err) { /* 忽略 */ }
+  });
+  let resizeTimer = null;
+  window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { renderFlow(); renderQuality(); }, 150); });
+  setInterval(renderAll, 5 * 60 * 1000);
+
+  // 開啟時：記錄今天的狀態並畫出畫面
+  snapshotToday();
+  persist();
+  renderAll();
+})();
+</script>
+</body>
+</html>
